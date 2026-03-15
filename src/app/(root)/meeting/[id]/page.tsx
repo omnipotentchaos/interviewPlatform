@@ -6,15 +6,35 @@ import MeetingSetup from "@/components/MeetingSetup";
 import useGetCallById from "@/hooks/useGetCallById";
 import { useUser } from "@clerk/nextjs";
 import { StreamCall, StreamTheme } from "@stream-io/video-react-sdk";
-import { useParams } from "next/navigation";
-import { useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { useState, useEffect } from "react";
+import toast from "react-hot-toast";
 
 function MeetingPage() {
   const { id } = useParams();
   const { isLoaded } = useUser();
   const { call, isCallLoading } = useGetCallById(id);
+  const router = useRouter();
 
   const [isSetupComplete, setIsSetupComplete] = useState(false);
+
+  useEffect(() => {
+    if (!call) return;
+
+    // Listen for when the meeting ends for everyone (e.g. host ends call)
+    const handleCallEnded = () => {
+      router.push("/");
+      toast.error("Meeting Ended by Host");
+    };
+
+    const unsubscribeEnded = call.on("call.ended", handleCallEnded);
+    const unsubscribeSessionEnded = call.on("call.session_ended", handleCallEnded);
+
+    return () => {
+      unsubscribeEnded();
+      unsubscribeSessionEnded();
+    };
+  }, [call, router]);
 
   if (!isLoaded || isCallLoading) return <LoaderUI />;
 

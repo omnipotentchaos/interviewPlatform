@@ -9,10 +9,11 @@ import { api } from "../../../../convex/_generated/api";
 import { useRouter } from "next/navigation";
 import MeetingModal from "@/components/MeetingModal";
 import LoaderUI from "@/components/LoaderUI";
-import { Loader2Icon, AlertCircleIcon, PlayIcon, CheckCircle2Icon } from "lucide-react";
+import { Loader2Icon, AlertCircleIcon, PlayIcon, CheckCircle2Icon, XCircleIcon, StarIcon } from "lucide-react";
 import MeetingCard from "@/components/MeetingCard";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "next-themes"; // Import useTheme for dark mode support
+import toast from "react-hot-toast";
 
 export default function Home() {
   const router = useRouter();
@@ -22,7 +23,11 @@ export default function Home() {
   const [modalType, setModalType] = useState<"start" | "join">();
   const [refreshKey, setRefreshKey] = useState(0);
   const [dismissed, setDismissed] = useState<Record<string, boolean>>({});
-  const { theme } = useTheme(); // Get current theme
+  const { theme } = useTheme(); 
+  
+  // Track seen interviews to notify about new ones
+  const [seenInterviews, setSeenInterviews] = useState<Set<string>>(new Set());
+  const [isInitialLoad, setIsInitialLoad] = useState(true);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -30,6 +35,49 @@ export default function Home() {
     }, 15000);
     return () => clearInterval(interval);
   }, []);
+
+  // Notification for new interviews
+  useEffect(() => {
+    if (!interviews) return;
+
+    // First load: just populate the set without notification
+    if (isInitialLoad) {
+      setSeenInterviews(new Set(interviews.map(i => i._id)));
+      setIsInitialLoad(false);
+      return;
+    }
+
+    // Check for any new interviews that weren't in our seen set
+    const newInterviews = interviews.filter(i => !seenInterviews.has(i._id));
+    
+    if (newInterviews.length > 0) {
+      // Found new interviews!
+      newInterviews.forEach(interview => {
+        // Only notify if we are a candidate (to avoid notifying the interviewer who just created it)
+        // Or if we are the interviewer but someone else assigned us? 
+        // Logic: if we are candidate, we DEFINITELY want to know.
+        // If isInterviewer is true, we might have created it ourselves, but maybe not always.
+        // For simplicity, we notify everyone, or check creation time?
+        // Let's just notify:
+        toast.success(`New meeting scheduled: ${interview.title}`);
+        
+        // Optional: Play a sound
+        const audio = new Audio("/notification.mp3"); // Assuming file exists or handle error
+        audio.play().catch(() => {}); // catch if file not found
+      });
+
+      // Update seen set
+      const newSet = new Set(seenInterviews);
+      newInterviews.forEach(i => newSet.add(i._id));
+      setSeenInterviews(newSet);
+    }
+    
+    // Also handle removals (silently update set)
+    if (interviews.length < seenInterviews.size) {
+       setSeenInterviews(new Set(interviews.map(i => i._id)));
+    }
+
+  }, [interviews, isInitialLoad, seenInterviews]);
 
   useEffect(() => {
     if (interviews) {
@@ -111,16 +159,25 @@ export default function Home() {
           <div className="mb-6">
             <h1 className="text-3xl font-bold dark:text-white">Your Interviews</h1>
             <p className="text-muted-foreground mt-1">View and join your scheduled interviews</p>
-            <Button
-              variant="default"
-              className="mt-4"
-              onClick={() => {
-                setModalType("join");
-                setShowModal(true);
-              }}
-            >
-              Join via Link
-            </Button>
+            <div className="flex gap-4">
+              <Button
+                variant="default"
+                className="mt-4"
+                onClick={() => {
+                  setModalType("join");
+                  setShowModal(true);
+                }}
+              >
+                Join via Link
+              </Button>
+              <Button
+                variant="outline"
+                className="mt-4"
+                onClick={() => router.push("/recordings")}
+              >
+                My Recordings
+              </Button>
+            </div>
           </div>
 
           <div className="mt-6">
@@ -132,7 +189,7 @@ export default function Home() {
               <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                 {filteredInterviews.map((interview) => {
                   const scheduledTime = new Date(interview.startTime);
-                  const isCompleted = interview.status === "completed";
+                  const isCompleted = interview.status === "completed" || interview.status === "succeeded" || interview.status === "failed";
                   const hasStartedEarly = interview.isStarted && !isCompleted && Date.now() < scheduledTime.getTime();
 
                   return (
@@ -140,25 +197,42 @@ export default function Home() {
                       key={interview._id}
                       className={`relative border rounded-xl p-5 shadow-sm transition-all duration-300 hover:shadow-lg 
                         ${isCompleted 
-                          ? 'bg-green-900 dark:bg-green-950 border-green-700 text-white' 
+                          ? (interview.status === "failed" ? 'bg-red-900/10 dark:bg-red-950/50 border-red-200 dark:border-red-900' : 'bg-green-900/10 dark:bg-green-950/50 border-green-200 dark:border-green-900') 
                           : hasStartedEarly 
-                            ? 'bg-red-900 dark:bg-red-950 border-red-700 text-white' 
-                            : 'bg-slate-800 dark:bg-slate-900 border-slate-700 text-slate-100'}`}
+                            ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800' 
+                            : 'bg-card text-card-foreground'}`}
                     >
                       {!dismissed[interview._id] && isCompleted && (
-                        <div className="absolute top-0 left-0 w-full bg-green-600 text-white px-4 py-2 text-sm font-medium flex items-center rounded-t-md">
-                          <CheckCircle2Icon className="h-4 w-4 mr-2" />
-                          Interview completed
+                        <div className={`absolute top-0 left-0 w-full ${interview.status === "failed" ? "bg-red-600" : "bg-green-600"} text-white px-4 py-2 text-sm font-medium flex items-center rounded-t-md`}>
+                          {interview.status === "failed" ? <XCircleIcon className="h-4 w-4 mr-2" /> : <CheckCircle2Icon className="h-4 w-4 mr-2" />}
+                          {interview.status === "succeeded" ? "Interview Passed" : interview.status === "failed" ? "Interview Failed" : "Interview Completed"}
                         </div>
                       )}
                       {hasStartedEarly && (
-                        <div className="absolute top-0 left-0 w-full bg-red-500 text-white px-4 py-2 text-sm font-medium flex items-center rounded-t-md">
+                        <div className="absolute top-0 left-0 w-full bg-amber-500 text-white px-4 py-2 text-sm font-medium flex items-center rounded-t-md">
                           <AlertCircleIcon className="h-4 w-4 mr-2" />
                           Interview started early! Join now.
                         </div>
                       )}
-                      <div className="mt-10">
+                      <div className="mt-12">
                         <MeetingCard interview={interview} />
+                        
+                        {/* Display feedback */}
+                        {isCompleted && (interview as any).comment && (
+                            <div className="mt-4 bg-muted/50 p-4 rounded-lg border border-border">
+                                <div className="flex items-center justify-between mb-2">
+                                  <h4 className="text-sm font-semibold">Feedback</h4>
+                                  {(interview as any).comment.rating && (
+                                    <div className="flex items-center gap-1">
+                                        {[...Array(5)].map((_, i) => (
+                                            <StarIcon key={i} className={`h-3 w-3 ${i < (interview as any).comment.rating ? "text-yellow-400 fill-yellow-400" : "text-gray-300"}`} />
+                                        ))}
+                                    </div>
+                                  )}
+                                </div>
+                                <p className="text-sm italic text-muted-foreground">"{(interview as any).comment.content}"</p>
+                            </div>
+                        )}
                       </div>
                       {hasStartedEarly && !isCompleted && (
                         <div className="mt-4 flex justify-end">

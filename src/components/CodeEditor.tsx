@@ -1,27 +1,100 @@
 import { CODING_QUESTIONS, LANGUAGES } from "@/constants";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "./ui/resizable";
 import { ScrollArea, ScrollBar } from "./ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { AlertCircleIcon, BookIcon, LightbulbIcon } from "lucide-react";
 import Editor from "@monaco-editor/react";
+import { useCall } from "@stream-io/video-react-sdk";
 
 function CodeEditor() {
   const [selectedQuestion, setSelectedQuestion] = useState(CODING_QUESTIONS[0]);
   const [language, setLanguage] = useState<"javascript" | "python" | "java">(LANGUAGES[0].id);
   const [code, setCode] = useState(selectedQuestion.starterCode[language]);
+  const call = useCall();
+  
+  // Use a ref to store the timeout ID for debouncing
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Listen for real-time updates
+  useEffect(() => {
+    if (!call) return;
+
+    const unsubscribe = call.on("custom", (event: any) => {
+      const { type, data } = event.custom || {};
+
+      if (type === "code-change") {
+        setCode(data.code);
+      } else if (type === "language-change") {
+        setLanguage(data.language);
+        // Also update code if provided, or let the code-change event handle it
+        if (data.code) setCode(data.code); 
+      } else if (type === "question-change") {
+        const question = CODING_QUESTIONS.find((q) => q.id === data.questionId);
+        if (question) {
+          setSelectedQuestion(question);
+          // If code is included in the event, use it, otherwise load starter code
+          if (data.code) setCode(data.code);
+          else setCode(question.starterCode[language]); 
+        }
+      }
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, [call, language]); // language dep needed if we use it in starterCode fallback? 
+  // Actually, standardizing on sending the code with every major change simplifies things.
 
   const handleQuestionChange = (questionId: string) => {
     const question = CODING_QUESTIONS.find((q) => q.id === questionId)!;
     setSelectedQuestion(question);
-    setCode(question.starterCode[language]);
+    const newCode = question.starterCode[language];
+    setCode(newCode);
+
+    // Broadcast
+    call?.sendCustomEvent({
+      type: "question-change",
+      data: { questionId: question.id, code: newCode },
+    });
   };
 
   const handleLanguageChange = (newLanguage: "javascript" | "python" | "java") => {
     setLanguage(newLanguage);
-    setCode(selectedQuestion.starterCode[newLanguage]);
+    // When switching language, we usually reset to starter code for that language,
+    // unless we want to try to keep the text (which rarely works well between languages).
+    // The previous behavior was resetting:
+    const newCode = selectedQuestion.starterCode[newLanguage];
+    setCode(newCode);
+
+    call?.sendCustomEvent({
+      type: "language-change",
+      data: { language: newLanguage, code: newCode },
+    });
   };
+
+  const handleCodeChange = (value: string | undefined) => {
+    const newCode = value || "";
+    setCode(newCode);
+
+    // Debounce the update to avoid rate limiting
+    if (timerRef.current) clearTimeout(timerRef.current);
+
+    timerRef.current = setTimeout(() => {
+      call?.sendCustomEvent({
+        type: "code-change",
+        data: { code: newCode },
+      });
+    }, 1000); // 1-second debounce to be safe
+  };
+
+  // Clean up timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
 
   return (
     <ResizablePanelGroup direction="vertical" className="min-h-[calc-100vh-4rem-1px]">
@@ -169,7 +242,7 @@ function CodeEditor() {
             language={language}
             theme="vs-dark"
             value={code}
-            onChange={(value) => setCode(value || "")}
+            onChange={handleCodeChange}
             options={{
               minimap: { enabled: false },
               fontSize: 18,

@@ -26,9 +26,17 @@ export default function LandingPage() {
   };
 
   // Automatically redirect signed-in users to /home
+  // Automatically redirect signed-in users based on onboarding status
   useEffect(() => {
     if (isSignedIn) {
-      router.push("/home");
+      const storedRole = sessionStorage.getItem("userRole");
+      if (storedRole) {
+        // If they just selected a role, send them to onboarding to save it in Convex
+        router.push("/onboarding");
+      } else {
+        // If they are an existing returning user, send them directly to home
+        router.push("/home");
+      }
     }
   }, [isSignedIn, router]);
 

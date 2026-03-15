@@ -4,11 +4,14 @@ import LoaderUI from "@/components/LoaderUI";
 import RecordingCard from "@/components/RecordingCard";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import useGetCalls from "@/hooks/useGetCalls";
+import { useUser } from "@clerk/nextjs";
 import { CallRecording } from "@stream-io/video-react-sdk";
 import { useEffect, useState } from "react";
+import toast from "react-hot-toast";
 
 function RecordingsPage() {
   const { calls, isLoading } = useGetCalls();
+  const { user } = useUser();
   const [recordings, setRecordings] = useState<CallRecording[]>([]);
 
   useEffect(() => {
@@ -17,8 +20,14 @@ function RecordingsPage() {
 
       try {
         // Get recordings for each call
-        const callData = await Promise.all(calls.map((call) => call.queryRecordings()));
-        const allRecordings = callData.flatMap((call) => call.recordings);
+        const callData = await Promise.all(
+          calls.map(async (call) => {
+            const { recordings } = await call.queryRecordings();
+            return recordings.map((r) => ({ ...r, call }));
+          })
+        );
+
+        const allRecordings = callData.flatMap((r) => r);
 
         setRecordings(allRecordings);
       } catch (error) {
@@ -28,6 +37,20 @@ function RecordingsPage() {
 
     fetchRecordings();
   }, [calls]);
+
+  const handleDelete = async (recording: CallRecording) => {
+    try {
+      const activeCall = (recording as any).call;
+      if (!activeCall) return;
+  
+      await activeCall.deleteRecording(recording.url);
+      toast.success("Recording deleted");
+      setRecordings((prev) => prev.filter((r) => r.filename !== recording.filename));
+    } catch (error) {
+      console.log(error);
+      toast.error("Failed to delete recording");
+    }
+  };
 
   if (isLoading) return <LoaderUI />;
 
@@ -45,7 +68,15 @@ function RecordingsPage() {
         {recordings.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 pb-6">
             {recordings.map((r) => (
-              <RecordingCard key={r.end_time} recording={r} />
+              <RecordingCard
+                key={r.end_time}
+                recording={r}
+                onDelete={
+                  (r as any).call.state.createdBy?.id === user?.id
+                    ? () => handleDelete(r)
+                    : undefined
+                }
+              />
             ))}
           </div>
         ) : (

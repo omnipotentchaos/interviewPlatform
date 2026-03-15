@@ -87,7 +87,9 @@ export const getMeetingStatus = (interview: Interview) => {
     interview.status === "succeeded"
   )
     return "completed";
-  if (isWithinInterval(now, { start: interviewStartTime, end: endTime })) return "live";
+  if (isWithinInterval(now, { start: interviewStartTime, end: endTime })) {
+    return interview.isStarted ? "live" : "upcoming";
+  }
   if (isBefore(now, interviewStartTime)) return "upcoming";
   return "completed";
 };

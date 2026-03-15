@@ -3,10 +3,10 @@ import toast from "react-hot-toast";
 import { format } from "date-fns";
 import { calculateRecordingDuration } from "@/lib/utils";
 import { Card, CardContent, CardFooter, CardHeader } from "./ui/card";
-import { CalendarIcon, ClockIcon, CopyIcon, PlayIcon } from "lucide-react";
+import { CalendarIcon, ClockIcon, CopyIcon, PlayIcon, TrashIcon } from "lucide-react";
 import { Button } from "./ui/button";
 
-function RecordingCard({ recording }: { recording: CallRecording }) {
+function RecordingCard({ recording, onDelete }: { recording: CallRecording; onDelete?: () => void }) {
   const handleCopyLink = async () => {
     try {
       await navigator.clipboard.writeText(recording.url);
@@ -63,6 +63,11 @@ function RecordingCard({ recording }: { recording: CallRecording }) {
         <Button variant="secondary" onClick={handleCopyLink}>
           <CopyIcon className="size-4" />
         </Button>
+        {onDelete && (
+          <Button variant="destructive" onClick={onDelete}>
+            <TrashIcon className="size-4" />
+          </Button>
+        )}
       </CardFooter>
     </Card>
   );

@@ -5,10 +5,11 @@ import {
   PaginatedGridLayout,
   SpeakerLayout,
   useCallStateHooks,
+  useCall,
 } from "@stream-io/video-react-sdk";
 import { LayoutListIcon, LoaderIcon, UsersIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "./ui/resizable";
 import {
   DropdownMenu,
@@ -17,18 +18,25 @@ import {
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 import { Button } from "./ui/button";
+import React from "react";
 import EndCallButton from "./EndCallButton";
 import CodeEditor from "./CodeEditor";
+import toast from "react-hot-toast";
 
 function MeetingRoom() {
   const router = useRouter();
   const [layout, setLayout] = useState<"grid" | "speaker">("speaker");
   const [showParticipants, setShowParticipants] = useState(false);
   const { useCallCallingState } = useCallStateHooks();
+  const call = useCall();
 
   const callingState = useCallCallingState();
 
   if (callingState !== CallingState.JOINED) {
+    if (callingState === CallingState.LEFT || callingState === CallingState.IDLE) {
+      router.push("/");
+    }
+    
     return (
       <div className="h-96 flex items-center justify-center">
         <LoaderIcon className="size-6 animate-spin" />
@@ -57,7 +65,7 @@ function MeetingRoom() {
           <div className="absolute bottom-4 left-0 right-0">
             <div className="flex flex-col items-center gap-4">
               <div className="flex items-center gap-2 flex-wrap justify-center px-4">
-                <CallControls onLeave={() => router.push("/home")} />
+                <CallControls onLeave={() => router.push("/")} />
 
                 <div className="flex items-center gap-2">
                   <DropdownMenu>

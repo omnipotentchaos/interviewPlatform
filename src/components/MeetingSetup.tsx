@@ -8,8 +8,10 @@ import { Button } from "./ui/button";
 function MeetingSetup({ onSetupComplete }: { onSetupComplete: () => void }) {
   const [isCameraDisabled, setIsCameraDisabled] = useState(true);
   const [isMicDisabled, setIsMicDisabled] = useState(false);
+  const [isJoining, setIsJoining] = useState(false);
 
   const call = useCall();
+
 
   if (!call) return null;
 
@@ -24,8 +26,21 @@ function MeetingSetup({ onSetupComplete }: { onSetupComplete: () => void }) {
   }, [isMicDisabled, call.microphone]);
 
   const handleJoin = async () => {
-    await call.join();
-    onSetupComplete();
+    if (isJoining) return;
+    setIsJoining(true);
+    
+    try {
+      await call.join();
+      onSetupComplete();
+    } catch (error) {
+      console.error("Error joining meeting:", error);
+      // If the error is that we've already joined, we can proceed
+      if (error instanceof Error && error.message.includes("call.join() shall be called only once")) {
+        onSetupComplete();
+      }
+    } finally {
+      setIsJoining(false);
+    }
   };
 
   return (
@@ -114,8 +129,8 @@ function MeetingSetup({ onSetupComplete }: { onSetupComplete: () => void }) {
 
                 {/* JOIN BTN */}
                 <div className="space-y-3 mt-8">
-                  <Button className="w-full" size="lg" onClick={handleJoin}>
-                    Join Meeting
+                  <Button className="w-full" size="lg" onClick={handleJoin} disabled={isJoining}>
+                    {isJoining ? "Joining..." : "Join Meeting"}
                   </Button>
                   <p className="text-xs text-center text-muted-foreground">
                     Do not worry, our team is super friendly! We want you to succeed. 🎉

@@ -75,10 +75,20 @@ export const getMyInterviews = query({
 
     const userMap = new Map(users.filter(Boolean).map((u) => [u!.clerkId, u!]));
 
-    return interviews.map((interview) => ({
+    const comments = await Promise.all(
+      interviews.map((interview) =>
+        ctx.db
+          .query("comments")
+          .withIndex("by_interview_id", (q) => q.eq("interviewId", interview._id))
+          .first()
+      )
+    );
+
+    return interviews.map((interview, index) => ({
       ...interview,
       candidate: userMap.get(interview.candidateId),
       interviewers: (interview.interviewerIds || []).map((id) => userMap.get(id)).filter(Boolean),
+      comment: comments[index],
     }));
   },
 });

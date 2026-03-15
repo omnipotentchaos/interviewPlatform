@@ -21,7 +21,8 @@ import {
   PlayIcon, 
   CopyIcon,
   XCircleIcon,
-  CheckIcon
+  CheckIcon,
+  Trash2Icon
 } from "lucide-react";
 import { format, formatDistanceToNow, isBefore } from "date-fns";
 import CommentDialog from "@/components/CommentDialog";
@@ -40,6 +41,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 
 type Interview = Doc<"interviews"> & {
   candidate?: Doc<"users">;
@@ -53,6 +61,7 @@ function DashboardPage() {
   // Using getAllInterviews which now filters by user permissions
   const interviews = useQuery(api.interviews.getAllInterviews);
   const updateStatus = useMutation(api.interviews.updateInterviewStatus);
+  const deleteInterview = useMutation(api.interviews.deleteInterview);
   
   // Force refresh every 15 seconds to catch updates
   const [refreshKey, setRefreshKey] = useState(0);
@@ -185,7 +194,7 @@ function DashboardPage() {
                   return (
                     <Card 
                       key={interview._id} 
-                      className={`hover:shadow-md transition-all ${isStartedEarly && isCandidate ? 'border-red-400 bg-red-50' : ''}`}
+                      className={`hover:shadow-md transition-all relative ${isStartedEarly && isCandidate ? 'border-red-400 bg-red-50' : ''}`}
                     >
                       {/* Show alert banner for candidates when meeting started early */}
                       {isStartedEarly && isCandidate && (
@@ -196,6 +205,50 @@ function DashboardPage() {
                       )}
                       
                       <CardHeader className="p-4">
+                        <div className="flex items-center justify-between">
+                             {/* Delete Button - Only visible if managing */}
+                             {isInterviewer && (
+                                <div className="absolute top-2 right-2 z-10">
+                                   <Dialog>
+                                      <DialogTrigger asChild>
+                                        <Button
+                                          variant="ghost"
+                                          size="icon"
+                                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                                        >
+                                          <Trash2Icon className="h-4 w-4" />
+                                        </Button>
+                                      </DialogTrigger>
+                                      <DialogContent className="max-w-sm">
+                                        <DialogHeader>
+                                          <DialogTitle>Delete Interview?</DialogTitle>
+                                        </DialogHeader>
+                                        <p className="text-sm text-muted-foreground">
+                                          Are you sure you want to delete this interview? This action is irreversible.
+                                        </p>
+                                        <div className="flex justify-end gap-2 pt-4">
+                                          <DialogTrigger asChild>
+                                            <Button variant="outline">Cancel</Button>
+                                          </DialogTrigger>
+                                          <Button 
+                                            variant="destructive" 
+                                            onClick={async () => {
+                                              try {
+                                                await deleteInterview({ id: interview._id });
+                                                toast.success("Interview deleted");
+                                              } catch (error) {
+                                                toast.error("Failed to delete interview");
+                                              }
+                                            }}
+                                          >
+                                            Delete
+                                          </Button>
+                                        </div>
+                                      </DialogContent>
+                                    </Dialog>
+                                </div>
+                              )}
+                        </div>
                         {/* Candidate */}
                         {candidate && (
                           <div className="flex items-center gap-3">

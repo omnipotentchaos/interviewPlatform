@@ -134,7 +134,7 @@ export default function LandingPage() {
           {/* Sign In Button */}
           <div className="mt-10 text-center">
             {selectedRole ? (
-              <SignInButton mode="modal" afterSignInUrl="/onboarding">
+              <SignInButton mode="modal" forceRedirectUrl="/onboarding">
                 <Button size="lg" className="px-8">
                   Continue as {selectedRole === "candidate" ? "Candidate" : "Interviewer"}
                 </Button>

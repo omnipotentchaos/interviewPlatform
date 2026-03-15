@@ -7,9 +7,7 @@ import { CalendarIcon } from "lucide-react";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 
-type Interview = Doc<"interviews">;
-
-function MeetingCard({ interview }: { interview: Interview }) {
+function MeetingCard({ interview }: { interview: any }) {
   const { joinMeeting } = useMeetingActions();
 
   const status = getMeetingStatus(interview);
@@ -73,7 +71,7 @@ function MeetingCard({ interview }: { interview: Interview }) {
   <div className="mb-3">
     <p className="text-sm font-medium text-muted-foreground mb-1">Interviewers</p>
     <div className="flex flex-wrap items-center gap-3">
-      {interview.interviewers.map((interviewer, idx) => (
+      {interview.interviewers.map((interviewer: any, idx: number) => (
         <div key={idx} className="flex items-center gap-2">
           <img
             src={interviewer.image}

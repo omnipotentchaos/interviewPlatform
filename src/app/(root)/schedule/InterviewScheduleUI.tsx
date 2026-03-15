@@ -7,7 +7,7 @@ import toast from "react-hot-toast";
 import { Doc, Id } from "../../../../convex/_generated/dataModel";
 
 type Interview = Doc<"interviews"> & {
-  candidate?: Doc<"users">;
+  candidate: Doc<"users"> | undefined;
   interviewers: Doc<"users">[];
 };
 

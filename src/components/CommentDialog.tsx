@@ -22,7 +22,7 @@ import { Label } from "./ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Textarea } from "./ui/textarea";
 
-function CommentDialog({ interviewId }: { interviewId: Id<"interviews"> }) {
+function CommentDialog({ interviewId, children }: { interviewId: Id<"interviews">; children?: React.ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
   const [comment, setComment] = useState("");
   const [rating, setRating] = useState("3");
@@ -65,12 +65,15 @@ function CommentDialog({ interviewId }: { interviewId: Id<"interviews"> }) {
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      {/* TRIGGER BUTTON */}
       <DialogTrigger asChild>
-        <Button variant="secondary" className="w-full">
-          <MessageSquareIcon className="h-4 w-4 mr-2" />
-          Add Comment
-        </Button>
+        {children ? (
+          children
+        ) : (
+          <Button variant="secondary" className="w-full">
+            <MessageSquareIcon className="h-4 w-4 mr-2" />
+            Add Comment
+          </Button>
+        )}
       </DialogTrigger>
 
       <DialogContent className="sm:max-w-[600px]">
